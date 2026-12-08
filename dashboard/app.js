@@ -150,21 +150,19 @@
     const exact = node('div', dollars(r.implied_value_usd), 'exact-value');
     exact.id = 'detail-value';
     exact.dataset.value = r.implied_value_usd;
-    model.append(exact, node('p', r.token_status === 'token-recorded' ? 'Token-recorded comparison scenario, not observed market cap.' : 'No token recorded; future launch and eligibility are unverified.', 'detail-intro'));
+    model.append(exact, node('p', 'Conditional scenario; launch and rights unverified.', 'detail-note'));
     const factors = node('div', undefined, 'factor-list');
-    factor(factors, 'B · Concave capital base', compact(r.model.B), dollars(r.tvl_usd) + ' TVL; 0.25 × $50M × (TVL / $50M)^0.75');
-    factor(factors, 'G · Bounded momentum', '×' + r.model.G.toFixed(3), 'Raw ' + percent(r.change_7d, 4) + ' → used ' + percent(r.model.growth_used, 4) + '; peer ' + percent(r.model.peer_growth, 4) + ' (n=' + r.model.peer_count + '). Normalized absolute / relative: ' + (r.model.absolute === null ? 'unknown' : r.model.absolute.toFixed(3) + ' / ' + r.model.relative.toFixed(3)));
-    factor(factors, 'A · Listing-age evidence', '×' + r.model.A.toFixed(3), r.model.age_days === null ? 'Unknown; explicit 0.65 evidence assumption' : number(r.model.age_days) + ' days as of ' + DATA.as_of + '; saturates at 730 days');
+    factor(factors, 'B · Capital base', compact(r.model.B), dollars(r.tvl_usd) + ' TVL; 0.25 × $50M × (TVL/$50M)^0.75');
+    factor(factors, 'G · Momentum', '×' + r.model.G.toFixed(3), 'Raw ' + percent(r.change_7d, 4) + ' → ' + percent(r.model.growth_used, 4) + '; peer ' + percent(r.model.peer_growth, 4) + ' (n=' + r.model.peer_count + ')');
+    factor(factors, 'A · Listing age', '×' + r.model.A.toFixed(3), r.model.age_days === null ? 'Unknown → 0.65' : number(r.model.age_days) + ' days; capped at 730');
     factor(factors, 'C · Category capture', '×' + r.model.C.toFixed(2), r.model.capture_reason);
     factor(factors, 'H · Chain breadth', '×' + r.model.H.toFixed(2), r.model.chain_count + ' unique listed chains; capped at eight');
+    factor(factors, 'Peer launch odds · status proxy', (100 * r.launch_odds.probability).toFixed(1) + '%', `${r.launch_odds.tokens}/${r.launch_odds.n} token-recorded peers; prior ${(100 * r.launch_odds.prior).toFixed(1)}%. Excludes own token group; separate from value.`);
     model.append(factors);
-    const movement = r.cohort_tvl_rank - r.cohort_rank;
-    model.append(node('p', `Within ${statusLabel(r.token_status).toLowerCase()}: TVL #${r.cohort_tvl_rank} → value #${r.cohort_rank} (${movement > 0 ? '+' : ''}${movement} places). Global TVL rank #${r.tvl_rank}.`, 'detail-note'));
-    model.append(node('div', 'Capture sensitivity · with C = 1: ' + dollars(r.model.without_category) + '. All other inputs unchanged.', 'sensitivity'));
-    if (r.change_7d === null) model.append(node('p', 'Missing-growth sensitivity · with G = 1: ' + dollars(r.model.neutral_missing_growth), 'detail-note'));
-    model.append(node('p', `Input completeness ${r.model.input_completeness}/4 (growth, age, chains, category), not safety or probability.`, 'detail-note'));
+    model.append(node('p', `Cohort TVL #${r.cohort_tvl_rank} → value #${r.cohort_rank}`, 'detail-note'));
+    model.append(node('div', 'With C = 1: ' + dollars(r.model.without_category), 'sensitivity'));
+    if (r.change_7d === null) model.append(node('p', 'With G = 1: ' + dollars(r.model.neutral_missing_growth), 'detail-note'));
     if (r.model.flags.length) model.append(node('div', r.model.flags.join(' · '), 'flags'));
-    model.append(node('p', 'Age is tracking history. TVL may overlap. Supply, revenue, token rights and reward allocations are unknown.', 'detail-note'));
     const plan = node('section', undefined, 'plan-detail');
     plan.id = 'plan-detail';
     $('detail-body').append(model, plan);
@@ -185,12 +183,8 @@
       totals.append(cell);
     }
     panel.append(totals);
-    panel.append(node('p', `Default principal ${dollars(plan.default_principal)} · Fee stop ${dollars(plan.fee_stop)} including all quoted charges · Day ${plan.review_days} decision review. Principal can be lost; extra bridge/service fees and waiting time are unpriced.`, 'plan-meta'));
+    panel.append(node('p', `Default ${dollars(plan.default_principal)} · Fee stop ${dollars(plan.fee_stop)} · Review day ${plan.review_days}. Principal at risk; service fees unpriced.`, 'plan-meta'));
     panel.append(node('p', plan.transaction_budget + '.', 'detail-note'));
-    const chainInfo = node('details', undefined, 'chain-options');
-    chainInfo.append(node('summary', 'Chosen chain: ' + (plan.chain || 'unknown') + ' · ' + plan.alternatives.length + ' alternatives'));
-    chainInfo.append(node('p', plan.alternatives.length ? plan.alternatives.join(' · ') : 'No other chain is listed.'));
-    panel.append(chainInfo);
     const controls = node('div', undefined, 'plan-controls');
     const chainLabel = node('label', 'Plan chain');
     const chainSelect = node('select');
@@ -210,7 +204,7 @@
     apply.addEventListener('click', () => {
       const low = Number($('fee-low').value), high = Number($('fee-high').value);
       if (!Number.isFinite(low) || !Number.isFinite(high) || low < 0 || high < low) {
-        $('fee-high').setCustomValidity('Enter a finite high allowance at least as large as the nonnegative low allowance.');
+        $('fee-high').setCustomValidity('Require 0 ≤ low ≤ high, finite.');
         $('fee-high').reportValidity(); return;
       }
       renderPlan(r, E.makeFarmPlan(r, chainSelect.value, [low, high]));
@@ -229,7 +223,7 @@
   function formulaPanel() {
     const panel = $('formula-body');
     panel.append(node('pre', 'B = 0.25 × $50,000,000 × (TVL / $50,000,000)^0.75\npeer = n/(n+10) × category median + 10/(n+10) × universe median\ng = clip(raw 7d change, −50, +50); medians use clipped known changes\nabsolute = clip(g, −25, +25)/25; relative = clip(g − peer, −25, +25)/25\nG = exp(0.35 × absolute + 0.25 × relative); unknown → 0.90\nA = 0.65 + 0.35 × sqrt(clip(age days, 0, 730)/730); unknown → 0.65\nH = 1 + 0.04 × min(log2(max(1, unique chains)), 3)\nV = round(clip(B × G × A × C × H, 1, 100,000,000,000,000))'));
-    panel.append(node('p', 'Capture C: assumptions, not fitted facts or airdrop probabilities. Details compare C = 1. Token status and watchlist do not change value.'));
+    panel.append(node('p', 'C is assumed. Token status/watchlist do not change value.'));
     const table = node('table', undefined, 'capture-table');
     const body = node('tbody');
     for (const capture of [...E.CAPTURE_TABLE, { ...E.FALLBACK, categories: ['All other / unknown categories'] }]) {
@@ -240,12 +234,29 @@
       body.append(row);
     }
     table.append(body); panel.append(table);
-    panel.append(node('p', `Peers use all ${DATA.counts.total} records; missing changes are excluded. No category samples → universe median (${percent(benchmarks.globalMedian)}); no samples anywhere → 0. Dates use snapshot UTC; future listings use zero days and a flag. No chains → H = 1, execution off.`, 'detail-note'));
-    panel.append(node('p', 'No token recorded: both symbol and gecko_id null. Market cap is not a shortcut. Ties use slug ascending. Product / custody means C ≤ 0.30. Plans use $25/$50/$100 ceilings and 7/14/30 day reviews at $50M/$500M TVL thresholds. Fee stop: min($10, 10% of principal). Chain allowances: Arbitrum/Base/Optimism/Polygon/Solana $0.10–$1; Ethereum $3–$15; others $1–$10. Prefer the low-fee class, then lexical order. Actual support and all fees need verification.', 'detail-note'));
+    panel.append(node('p', 'Empty growth peers → global median → 0. Dates: snapshot UTC. Future → age 0. No chains → H=1, no execution. No token: both IDs null. Rank ties: slug. Product/custody: C ≤ 0.30.', 'detail-note'));
+  }
+
+  function evidencePanel() {
+    const evidence = E.modelEvidence(DATA.rows, DATA.as_of);
+    if (JSON.stringify(evidence) !== JSON.stringify(DATA.validation)) throw new Error('Validation/data disagreement');
+    const fmt = n => n === null ? 'n/a' : n.toFixed(3);
+    for (const [key, label] of [['hash', 'Grouped holdout'], ['listing', 'Later listings']]) {
+      const v = evidence[key];
+      const cell = node('div');
+      cell.append(node('strong', `${label} · fit ${v.fit} / test ${v.test}`));
+      cell.append(node('p', `Positive caps ${v.cap_fit}/${v.cap_test} · fitted size ρ ${fmt(v.fitted.rho)}, log error ${fmt(v.fitted.log_error)} · scenario ρ ${fmt(v.scenario.rho)}, error ${fmt(v.scenario.log_error)}`));
+      cell.append(node('p', `Peer AUC ${fmt(v.odds.auc)} · Brier ${fmt(v.odds.brier)} (constant prior ${fmt(v.odds.baseline_brier)})`));
+      if (v.cap_test < 10) cell.append(node('p', 'Sparse value test; weak evidence.', 'caution'));
+      $('evidence-metrics').append(cell);
+      if (v.cutoff) $('evidence-method').append(node('p', `Listing cutoff ${v.cutoff}, latest date per group; ${v.excluded} undated-group rows excluded.`));
+    }
+    $('evidence-method').append(node('p', `${evidence.positive_caps}/${evidence.tokens} token rows have positive caps; value tests use these. OLS ln(cap) ~ ln(TVL) is a benchmark; board keeps its scenario (fit-only growth peers in tests). ρ: Spearman with ties. Error: median |ln(predicted/observed)|. Lower error/Brier is better; AUC 0.5 is chance. No test tuning.`));
+    $('evidence-method').append(node('p', 'Cap availability/survival bias and unlinked products limit transfer. Listing dates are tracking starts; features/labels are current, so this is no historical backtest. No future-launch, pre-token-value or reward ground truth.'));
   }
 
   try {
-    if (!DATA || !E) throw new Error('Missing generated data or engine. Run main.ts with the snapshot, then open its output dashboard.');
+    if (!DATA || !E) throw new Error('Run main.ts, then open the output dashboard.');
     E.validateBoard(DATA.rows, { protocols: DATA.rows, watchlist: DATA.rows.filter(r => r.watchlist).map(r => r.slug) });
     benchmarks = E.categoryBenchmarks(DATA.rows);
     $('snapshot-date').textContent = 'AS OF ' + DATA.as_of + ' · UTC';
@@ -271,7 +282,7 @@
     $('formula-open').addEventListener('click', () => $('formula').showModal());
     $('formula-close').addEventListener('click', () => $('formula').close());
     window.addEventListener('hashchange', () => { readHash(); syncControls(); renderRows(); showDetail(); });
-    formulaPanel();
+    formulaPanel(); evidencePanel();
     readHash(); syncControls(); renderRows(); showDetail();
   } catch (error) {
     $('fatal').hidden = false;

@@ -13,7 +13,7 @@
 <body>
   <main>
     <header class="masthead">
-      <div class="brand"><span class="radar-mark" aria-hidden="true">◉</span><div><p class="eyebrow">SIGNAL LEDGER / 01</p><h1>Token Radar<span>.</span></h1></div></div>
+      <div class="brand"><span class="radar-mark" aria-hidden="true">◉</span><div><p class="eyebrow">SIGNAL LEDGER / 03</p><h1>Token Radar<span>.</span></h1></div></div>
       <div class="edition"><strong id="snapshot-date"></strong><span>Frozen snapshot · offline research</span></div>
     </header>
     <section id="counts" class="counts" aria-label="Snapshot coverage"></section>
@@ -21,9 +21,10 @@
       <div><p class="eyebrow">A CONDITIONAL VALUE MODEL</p><h2 id="model-title">Implied token value · scenario USD</h2><p>Assumed token capture of activity; not a price, market cap, launch forecast or reward estimate.</p></div>
       <div class="equation"><strong>V = B × G × A × C × H</strong><span>Concave size · momentum · age · capture · breadth</span><button id="formula-open" class="text-button">Inspect formula & assumptions ↗</button></div>
     </section>
+    <section class="evidence" aria-labelledby="evidence-title"><h2 id="evidence-title">Model evidence · held-out</h2><div id="evidence-metrics"></div><p>Token groups stay together: FNV-1a(group slug) mod 4 = 0 tests, others fit; fixed before scoring. Listing check: first 75% of dated groups fit; later groups test, ties together.</p><p>Peer launch odds = (token peers + 10 × global rate) / (peers + 10), same category and TVL band (&lt;$50M / $50–500M / ≥$500M). Excludes own token group; tests use fit peers only. Current token prevalence, not future launch probability.</p><details><summary>Methods & limits</summary><div id="evidence-method"></div></details></section>
     <section class="board-section" aria-labelledby="board-title">
       <div class="board-heading"><h2 id="board-title">The research board</h2><div id="cohorts" class="segments" aria-label="Token status cohort"></div></div>
-      <p class="board-note">The global board ranks all 758 protocols by scenario value; this default view ranks the 342 with no token recorded—the still-to-come launch candidates—by the same value. Launch #N is a candidate’s rank within this cohort.</p>
+      <p class="board-note">Launch #N ranks candidates by scenario value. Missing token data do not prove a launch.</p>
       <div class="controls">
         <label class="search">Search protocols<input id="q" type="search" placeholder="Name or slug…" autocomplete="off"></label>
         <label>Universe<select id="scope"><option value="all">Entire cohort</option><option value="watchlist">Watchlist</option><option value="below">Below $50M TVL</option></select></label>
@@ -38,11 +39,11 @@
       <div id="empty" hidden>No records match these filters. Reset to explore the full cohort.</div>
       <footer class="pagination"><span id="page-label"></span><div><button id="previous">← Previous</button><button id="next">Next →</button></div><span>Global ranks stay fixed across filters.</span></footer>
     </section>
-    <footer class="page-note">Token metadata does not establish trading. TVL may overlap; parent relationships are unknown.</footer>
+    <footer class="page-note">TVL may overlap. Token metadata do not establish trading.</footer>
     <p id="fatal" role="alert" hidden></p>
   </main>
   <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-header"><div><p class="eyebrow" id="detail-kicker"></p><h2 id="detail-title"></h2></div><button id="detail-close" aria-label="Close details">Close ×</button></div><div id="detail-body" class="detail-grid"></div></dialog>
-  <dialog id="formula" aria-labelledby="formula-title"><div class="dialog-header"><div><p class="eyebrow">MODEL CARD / SIGNAL LEDGER 1</p><h2 id="formula-title">Every assumption, in view.</h2></div><button id="formula-close">Close ×</button></div><div id="formula-body"></div></dialog>
-  <noscript>This offline board needs JavaScript. Run main.ts to generate data.js before opening dashboard/index.html.</noscript>
+  <dialog id="formula" aria-labelledby="formula-title"><div class="dialog-header"><div><p class="eyebrow">MODEL CARD / 03</p><h2 id="formula-title">Assumptions</h2></div><button id="formula-close">Close ×</button></div><div id="formula-body"></div></dialog>
+  <noscript>JavaScript required. Run main.ts first.</noscript>
 </body>
 </html>
