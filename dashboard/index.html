@@ -13,37 +13,37 @@
 <body>
   <main>
     <header class="masthead">
-      <div class="brand"><span class="radar-mark" aria-hidden="true">◉</span><div><p class="eyebrow">SIGNAL LEDGER / 03</p><h1>Token Radar<span>.</span></h1></div></div>
-      <div class="edition"><strong id="snapshot-date"></strong><span>Frozen snapshot · offline research</span></div>
+      <div class="brand"><span aria-hidden="true">◉</span><div><p class="eyebrow">SIGNAL LEDGER / 06</p><h1>Token Radar.</h1></div></div>
+      <div class="edition"><strong id="snapshot-date"></strong><span>Frozen snapshot · offline</span></div>
     </header>
     <section id="counts" class="counts" aria-label="Snapshot coverage"></section>
     <section class="model-summary" aria-labelledby="model-title">
-      <div><p class="eyebrow">A CONDITIONAL VALUE MODEL</p><h2 id="model-title">Implied token value · scenario USD</h2><p>Assumed token capture of activity; not a price, market cap, launch forecast or reward estimate.</p></div>
-      <div class="equation"><strong>V = B × G × A × C × H</strong><span>Concave size · momentum · age · capture · breadth</span><button id="formula-open" class="text-button">Inspect formula & assumptions ↗</button></div>
+      <div><h2 id="model-title">Implied token value · scenario USD</h2><p>Assumed capture; no price/launch/reward forecast.</p></div>
+      <div class="equation"><strong>V = B × G × A × C × H</strong><button id="formula-open" class="text-button">Formula & assumptions ↗</button></div>
     </section>
-    <section class="evidence" aria-labelledby="evidence-title"><h2 id="evidence-title">Model evidence · held-out</h2><div id="evidence-metrics"></div><p>Token groups stay together: FNV-1a(group slug) mod 4 = 0 tests, others fit; fixed before scoring. Listing check: first 75% of dated groups fit; later groups test, ties together.</p><p>Peer launch odds = (token peers + 10 × global rate) / (peers + 10), same category and TVL band (&lt;$50M / $50–500M / ≥$500M). Excludes own token group; tests use fit peers only. Current token prevalence, not future launch probability.</p><details><summary>Methods & limits</summary><div id="evidence-method"></div></details></section>
+    <section class="evidence" aria-labelledby="evidence-title"><h2 id="evidence-title">Model evidence · held-out</h2><div id="evidence-metrics"></div><p>Odds proxy status, not launches. Feature selection reused holdouts; no fresh test.</p><details><summary>Methods & rank ranges</summary><div id="evidence-method"></div></details></section>
+    <details class="evidence" id="compare"><summary>Compare-3 · launch candidates</summary><p>Default plans; selections survive filters.</p><div id="comparison" class="comparison" aria-live="polite"></div></details>
     <section class="board-section" aria-labelledby="board-title">
       <div class="board-heading"><h2 id="board-title">The research board</h2><div id="cohorts" class="segments" aria-label="Token status cohort"></div></div>
-      <p class="board-note">Launch #N ranks candidates by scenario value. Missing token data do not prove a launch.</p>
+      <div id="least-loss" class="evidence" aria-label="Least loss"></div>
+      <p class="board-note">Ranks: scenario value. Missing token data ≠ launch.</p>
       <div class="controls">
         <label class="search">Search protocols<input id="q" type="search" placeholder="Name or slug…" autocomplete="off"></label>
-        <label>Universe<select id="scope"><option value="all">Entire cohort</option><option value="watchlist">Watchlist</option><option value="below">Below $50M TVL</option></select></label>
+        <label>Universe<select id="scope"><option value="all">Entire cohort</option><option value="watchlist">Watchlist</option><option value="below">Below $50M TVL</option><option value="funded">Funded trials</option></select></label>
         <label>Category<select id="category"><option value="">All categories</option></select></label>
         <label>Exact chain<select id="chain"><option value="">All chains</option></select></label>
-        <label>Listing age<select id="age"><option value="">Any age</option><option value="known">Known</option><option value="unknown">Unknown</option></select></label>
         <label>Min TVL · $M<input id="min" type="number" min="0" step="1" placeholder="0"></label>
-        <label>Interpretation<select id="exposure"><option value="">Any category</option><option value="product">Product / custody</option><option value="other">Other categories</option></select></label>
       </div>
-      <div class="result-toolbar"><div><strong id="result-count" aria-live="polite"></strong><span id="active-filters"></span></div><div class="sort-controls"><label for="sort">Sort</label><select id="sort"><option value="value">Scenario value</option><option value="tvl">TVL</option><option value="growth">7d growth</option><option value="age">Listing age</option><option value="fee">Fee allowance</option></select><button id="direction" aria-label="Reverse sort direction">↓</button><button id="reset">Reset</button></div></div>
-      <div class="table-scroll"><table aria-label="Global scenario ranks. W marks watchlist membership. Fees are modeled network allowances."><thead><tr><th scope="col">Global<br>rank</th><th scope="col">Cohort<br>rank</th><th scope="col">Protocol / why it ranks</th><th scope="col" class="numeric">Scenario USD</th><th scope="col" class="numeric">TVL</th><th scope="col" class="numeric">7d Δ</th><th scope="col" class="numeric">Age</th><th scope="col">Category / chain</th><th scope="col">Plan & fee allowance</th></tr></thead><tbody id="rows"></tbody></table></div>
-      <div id="empty" hidden>No records match these filters. Reset to explore the full cohort.</div>
-      <footer class="pagination"><span id="page-label"></span><div><button id="previous">← Previous</button><button id="next">Next →</button></div><span>Global ranks stay fixed across filters.</span></footer>
+      <div class="result-toolbar"><strong id="result-count" aria-live="polite"></strong><div class="sort-controls"><label for="sort">Sort</label><select id="sort"><option value="value">Scenario value</option><option value="net">Least loss · net/h</option><option value="tvl">TVL</option><option value="growth">7d growth</option><option value="age">Listing age</option><option value="fee">Fee allowance</option></select><button id="direction" aria-label="Reverse sort direction">↓</button><button id="reset">Reset</button></div></div>
+      <div class="table-scroll"><table aria-label="Scenario ranks; W: watchlist; assumed fees"><thead><tr><th>Global<br>rank</th><th>Cohort<br>rank</th><th>Protocol / rationale</th><th class="numeric">Scenario USD</th><th class="numeric">TVL</th><th class="numeric">7d Δ</th><th class="numeric">Age</th><th>Category / chain</th><th>Plan & fees</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div id="empty" hidden>No matches. Reset filters.</div>
+      <footer class="pagination"><span id="page-label"></span><div><button id="previous">← Previous</button><button id="next">Next →</button></div><span>Fixed global ranks.</span></footer>
     </section>
-    <footer class="page-note">TVL may overlap. Token metadata do not establish trading.</footer>
+    <footer class="page-note">TVL may overlap; token metadata ≠ trading.</footer>
     <p id="fatal" role="alert" hidden></p>
   </main>
   <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-header"><div><p class="eyebrow" id="detail-kicker"></p><h2 id="detail-title"></h2></div><button id="detail-close" aria-label="Close details">Close ×</button></div><div id="detail-body" class="detail-grid"></div></dialog>
-  <dialog id="formula" aria-labelledby="formula-title"><div class="dialog-header"><div><p class="eyebrow">MODEL CARD / 03</p><h2 id="formula-title">Assumptions</h2></div><button id="formula-close">Close ×</button></div><div id="formula-body"></div></dialog>
+  <dialog id="formula" aria-labelledby="formula-title"><div class="dialog-header"><h2 id="formula-title">Assumptions</h2><button id="formula-close">Close ×</button></div><div id="formula-body"></div></dialog>
   <noscript>JavaScript required. Run main.ts first.</noscript>
 </body>
 </html>

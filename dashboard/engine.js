@@ -28,7 +28,6 @@
   const uniqueChains = protocol => [...new Set(protocol.chains || [])].sort(compareText);
   const money = value => '$' + value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-  // Strict calendar dates; reject rollover dates such as February 30. Always UTC.
   function utcDay(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
     const time = Date.parse(value + 'T00:00:00.000Z');
@@ -54,7 +53,6 @@
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
 
-  // Shared identifiers form connected groups: no token can cross the holdout.
   function tokenGroups(protocols) {
     const parent = new Map(protocols.map(p => [p.slug, p.slug]));
     const owners = new Map();
@@ -82,11 +80,19 @@
   const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
   const hasCap = p => recorded(p) && known(p.mcap_usd) && p.mcap_usd > 0;
 
-  function peerOdds(protocol, reference) {
+  const momentumBand = p => !known(p.change_7d) ? -1 : p.change_7d < -5 ? 0 : p.change_7d > 5 ? 2 : 1;
+  function peerOdds(protocol, reference, groups = tokenGroups([...reference, protocol]), momentum = true) {
+    reference = reference.filter(p => groups.get(p.slug) !== groups.get(protocol.slug));
     const peers = reference.filter(p => p.category === protocol.category && sizeBand(p) === sizeBand(protocol));
     const prior = mean(reference.map(recorded)) ?? 0.5;
     const tokens = peers.reduce((sum, p) => sum + recorded(p), 0);
-    return { probability: (tokens + 10 * prior) / (peers.length + 10), n: peers.length, tokens, prior };
+    const base = (tokens + 10 * prior) / (peers.length + 10);
+    const growth = reference.filter(p => momentumBand(p) === momentumBand(protocol));
+    const growthTokens = growth.reduce((sum, p) => sum + recorded(p), 0);
+    const rate = (growthTokens + 10 * prior) / (growth.length + 10);
+    const yes = base * rate * (1 - prior), no = (1 - base) * (1 - rate) * prior;
+    const probability = momentum && yes + no ? yes / (yes + no) : base;
+    return { probability, n: peers.length, tokens, prior, base, momentum_n: growth.length, momentum_tokens: growthTokens, momentum_rate: rate };
   }
 
   function validationSplit(protocols, temporal = false) {
@@ -111,7 +117,6 @@
     return { fit, test, excluded, cutoff };
   }
 
-  // OLS of ln(market cap) on ln(TVL / $50M); no held-out labels or features.
   function fitCurve(rows) {
     const sample = rows.filter(hasCap);
     if (sample.length < 2) return null;
@@ -172,7 +177,38 @@
     return { hash: evaluateSplit(validationSplit(protocols), asOf),
       listing: evaluateSplit(validationSplit(protocols, true), asOf),
       positive_caps: protocols.filter(hasCap).length,
-      tokens: protocols.filter(recorded).length };
+      tokens: protocols.filter(recorded).length,
+      stability: rankStability(protocols, asOf) };
+  }
+
+  function rankStability(protocols, asOf) {
+    const ordered = [...protocols].sort((a, b) => compareText(a.slug, b.slug));
+    const ids = tokenGroups(ordered), groups = new Map();
+    for (const p of ordered) {
+      const key = ids.get(p.slug);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    }
+    const clusters = [...groups.values()];
+    const candidates = ordered.filter(p => !recorded(p));
+    const rank = sample => {
+      const peers = categoryBenchmarks(sample);
+      return candidates.map(p => ({ slug: p.slug, value: valueBreakdown(p, asOf, peers).implied_value_usd }))
+        .sort((a, b) => b.value - a.value || compareText(a.slug, b.slug));
+    };
+    const top = rank(ordered).slice(0, 10).map((p, i) => ({ slug: p.slug, rank: i + 1, low: candidates.length, high: 1 }));
+    let seed = 4;
+    const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let draw = 0; draw < 200; draw++) {
+      const sample = [];
+      for (let i = 0; i < clusters.length; i++) sample.push(...clusters[Math.floor(random() * clusters.length)]);
+      const positions = new Map(rank(sample).map((p, i) => [p.slug, i + 1]));
+      for (const p of top) {
+        p.low = Math.min(p.low, positions.get(p.slug));
+        p.high = Math.max(p.high, positions.get(p.slug));
+      }
+    }
+    return { samples: 200, seed: 4, groups: clusters.length, candidates: candidates.length, top };
   }
 
   function categoryBenchmarks(protocols) {
@@ -234,67 +270,66 @@
       implied_value_usd: Math.round(clip(uncapped, 1, CONSTANTS.valueCap)) };
   }
 
-  // Counts include approval, entry and an exit. Research branches spend nothing by default.
   function actionFamily(category) {
     if (['Lending', 'Collateral Markets', 'Collateral Management'].includes(category)) return {
       label: 'Supply / withdraw', tx: [3, 4], setup: [20, 30], research: false,
-      verify: 'Check supply assets, utilization and exit liquidity.',
-      action: 'If supported, approve only the trial amount; supply without borrowing.',
-      exit: 'Test withdrawal, then exit fully; stop deposits if liquidity is constrained.',
-      counts: '0–1 approval, 1 supply, 1 test withdrawal, 1 final withdrawal' };
+      verify: 'Check assets, utilization and exit liquidity.',
+      action: 'Approve trial only; supply without borrowing.',
+      exit: 'Test withdrawal; exit if liquid.',
+      counts: '0–1 approval, supply, test withdrawal, final withdrawal' };
     if (['Dexs', 'Liquidity Manager'].includes(category)) return {
       label: 'Inspect / provide liquidity', tx: [4, 6], setup: [25, 40], research: false,
-      verify: 'Check the actual pair, fee tier, price risk and removal route.',
-      action: 'If suitable, split the budget across the pair; quote swaps/slippage, then add liquidity.',
-      exit: 'Remove a test portion, then the rest; log slippage. No repeat swaps for activity.',
-      counts: '1–2 approvals, 0–1 necessary swap, 1 add, 1 test removal, 1 final removal' };
+      verify: 'Check pair, fees, price risk and removal route.',
+      action: 'Quote swaps/slippage; add liquidity within budget.',
+      exit: 'Test removal; exit. No activity swaps.',
+      counts: '1–2 approvals, 0–1 swap, add, test removal, final removal' };
     if (['Risk Curators', 'Onchain Capital Allocator', 'Yield', 'Yield Aggregator', 'Leveraged Farming', 'Farm', 'CDP Manager'].includes(category)) return {
       label: 'Verify vault / redeem', tx: [3, 4], setup: [20, 30], research: false,
-      verify: 'Check vault, asset, exposure and queue; a curator may not custody assets.',
-      action: 'If supported, approve the trial amount, deposit without leverage and log shares.',
-      exit: 'Test redemption, then redeem the rest under the actual queue.',
-      counts: '0–1 approval, 1 deposit, 1 test redemption, 1 final redemption' };
+      verify: 'Check vault, queue and custody route.',
+      action: 'Approve trial, deposit without leverage; log shares.',
+      exit: 'Test redemption, then redeem the rest.',
+      counts: '0–1 approval, deposit, test redemption, final redemption' };
     if (CAPTURE_TABLE[2].categories.includes(category)) return {
       label: 'Inspect receipt / redeem', tx: [2, 4], setup: [20, 30], research: false,
-      verify: 'Check assets, receipt conversion, unbonding and redemption liquidity.',
-      action: 'If eligible, open a trial position; log receipt and conversion details.',
-      exit: 'Redeem under the verified queue; unbonding duration needs checking.',
-      counts: '0–2 approvals, 1 entry, 1 redemption; requote extra queue transactions' };
+      verify: 'Check assets, conversion, unbonding and liquidity.',
+      action: 'If eligible, trial; log receipt and conversion.',
+      exit: 'Verify queue and unbonding before redemption.',
+      counts: '0–2 approvals, entry, redemption; requote extras' };
     if (CAPTURE_TABLE[1].categories.includes(category)) return {
       label: 'Genuine transfer only', tx: [2, 4], setup: [15, 30], research: true,
-      verify: 'Check genuine transfer need, asset and both endpoints.',
-      action: 'Only for a real need: quote both directions, send a trial and verify receipt.',
-      exit: 'Complete the needed return; price settlement and bridge fees separately.',
-      counts: '0–2 approvals, 1 outbound transfer, 1 return; bridge/service fees unpriced' };
+      verify: 'Check transfer need, asset and endpoints.',
+      action: 'For real need only, quote both ways and verify receipt.',
+      exit: 'Return; quote settlement and bridge fees.',
+      counts: '0–2 approvals, outbound, return; service fees unpriced' };
     if (['Derivatives', 'Options', 'Prediction Market', 'Interest Rate Derivatives', 'Options Vault'].includes(category)) return {
       label: 'Research market rules', tx: [2, 4], setup: [20, 40], research: true,
-      verify: 'Read liquidation/settlement rules; prefer public practice if available.',
-      action: 'Research first; only permitted, fully funded bounded-loss actions. No leverage; budget full loss.',
-      exit: 'Check closing before entry, then exit by those rules; price spreads/fees.',
-      counts: '0–2 approvals, 1 entry, 1 close/settlement; spread and market fees unpriced' };
+      verify: 'Read liquidation/settlement rules.',
+      action: 'Research first. If permitted, budget full loss; no leverage.',
+      exit: 'Check closing rules, spreads and fees.',
+      counts: '0–2 approvals, entry, close; spread and market fees unpriced' };
     if (['RWA', 'CeDeFi', 'Crypto Card Issuer', 'OTC Marketplace', 'Uncollateralized Lending'].includes(category)) return {
       label: 'Verify restricted access', tx: [3, 4], setup: [20, 30], research: true,
-      verify: 'Check jurisdiction, permissions, minimum, counterparty and redemption.',
-      action: 'Spend $0 unless access/minimum fit the trial budget; then test a supported deposit.',
-      exit: 'Test and complete redemption; verify issuer fees and delays.',
-      counts: '0–1 approval, 1 deposit, 1 test redemption, 1 final redemption; issuer fees unpriced' };
+      verify: 'Check jurisdiction, access, minimum and counterparty.',
+      action: 'Spend $0 until access/minimum fit; then trial.',
+      exit: 'Test redemption; verify issuer fees and delays.',
+      counts: '0–1 approval, deposit, test and final redemption; issuer fees unpriced' };
     if (CAPTURE_TABLE[6].categories.includes(category)) return {
       label: 'Inspect collateral / redeem', tx: [3, 4], setup: [20, 30], research: false,
-      verify: 'Check collateral, mint/redeem mechanics and a debt-free deposit route.',
-      action: 'Use only that route within budget; no debt or assumed asset support.',
-      exit: 'Check redemption limits; test partial redemption then unwind fully.',
-      counts: '0–1 approval, 1 deposit, 1 test redemption, 1 final redemption' };
+      verify: 'Check collateral and debt-free redemption route.',
+      action: 'Use verified route within budget; no debt.',
+      exit: 'Check limits; test redemption then exit.',
+      counts: '0–1 approval, deposit, test and final redemption' };
     if (category === 'CEX') return {
       label: 'Custody research only', tx: [0, 0], setup: [15, 20], research: true,
-      verify: 'Check eligibility and published incentives; reserves imply no launch.',
-      action: 'Deposit $0; inspect funding, custody and withdrawal terms.',
-      exit: 'No position. Verify withdrawal limits/charges before separate use.',
-      counts: '0 transactions; later use needs a new plan/quotes' };
+      verify: 'Verify eligibility; reserves imply no launch.',
+      action: 'Deposit $0; inspect custody terms.',
+      exit: 'Verify withdrawal limits before use.',
+      counts: '0 transactions; later use needs new quotes' };
     return { label: 'Service checklist first', tx: [0, 0], setup: [15, 30], research: true,
-      verify: 'Check cover quotes, payment need, voting rights or supported chain use.',
-      action: 'Spend $0 until assets, permissions and fees establish a supported action.',
-      exit: 'No execution without verified cancellation, settlement or exit terms.',
-      counts: '0 default transactions; quote premiums/service fees separately' };
+      verify: 'Check cover, payment need, voting rights or chain use.',
+      action: 'Spend $0 until permissions and fees verified.',
+      exit: 'Verify settlement and exit terms.',
+      counts: '0 default transactions; quote service fees separately' };
   }
 
   function makeFarmPlan(protocol, selectedChain, allowance) {
@@ -312,12 +347,12 @@
     const feeText = money(feeMin) + '–' + money(feeMax);
     const step = (title, action, cost, time) => ({ title, action, cost, time, text: `${title}. ${action} Cost: ${cost}. Time: ${time}.` });
     const steps = [
-      step('Verify the route', `Verify ${protocol.name} on ${chain || 'an unknown chain'} in official documentation. ${family.verify}`, '$0 research', '10–15 min within setup'),
-      step('Set limits', `Risk ceiling ${money(principal)}; quote ${family.tx[0]}–${family.tx[1]} transactions at ${money(feeRange[0])}–${money(feeRange[1])} each. Stop above ${money(feeStop)} total fees or ceiling-breaking minimums. Fund only ${chain || 'a verified chain'}; bridging unpriced.`, `${feeText} network allowance; principal separate`, '5 min within setup'),
-      step('Small supported action', family.action + ' Verify support and fee stop first.', family.research ? '$0 default; conditional lifecycle fees' : 'entry/approval within lifecycle fees', `${family.setup[0]}–${family.setup[1]} min setup, steps 1–3`),
-      step('Observe, do not manufacture activity', `Review health weekly and on day ${reviewDays}; no qualifying period implied. Log exposure/lockups; no self-swaps.`, '$0; no scheduled transactions', '5 min per weekly review'),
-      step('Test and complete exit', family.exit + ' Requote against the fee stop.', 'exit in lifecycle fees; extra service fees unpriced', '5–10 min plus verified queue'),
-      step('Record and verify', 'Log principal returned, shares and fees. Verify official eligibility before claims; no reward program, launch or allocation established.', '$0 logging; quote future claims separately', '5 min at review close')
+      step('Verify route', `Official docs: ${protocol.name} / ${chain || 'unknown chain'}. ${family.verify}`, '$0', '10–15 min within setup'),
+      step('Set limits', `Ceiling ${money(principal)}; ${family.tx[0]}–${family.tx[1]} transactions at ${money(feeRange[0])}–${money(feeRange[1])}. Stop above ${money(feeStop)} fees or ceiling-breaking minimums; bridging unpriced.`, `${feeText} network fees; principal separate`, '5 min within setup'),
+      step('Small action', family.action + ' Enforce fee stop.', family.research ? '$0 default; conditional fees' : 'within lifecycle fees', `${family.setup[0]}–${family.setup[1]} min setup, steps 1–3`),
+      step('Observe', `Review weekly and day ${reviewDays}; no qualifying period implied. Log lockups; no self-swaps.`, '$0', '5 min per weekly review'),
+      step('Test and exit', family.exit + ' Enforce fee stop.', 'within lifecycle fees; service fees unpriced', '5–10 min plus queue'),
+      step('Record', 'Log returned principal, shares and fees. Verify eligibility; no launch or reward established.', '$0; claims unpriced', '5 min at close')
     ];
     return { chain, alternatives: chains.filter(c => c !== chain), family: family.label, mode,
       trial_principal: principal, default_principal: family.research || !chain || feeMin > feeStop ? 0 : principal,
@@ -326,6 +361,17 @@
       setup_minutes: family.setup, review_minutes: 5, exit_minutes: [5, 10], log_minutes: 5,
       total_minutes: [family.setup[0] + Math.ceil(reviewDays / 7) * 5 + 10, family.setup[1] + Math.ceil(reviewDays / 7) * 5 + 15],
       steps };
+  }
+
+  // Illustrative allocation, not observed eligibility or a launch forecast.
+  function farmEconomics(row, plan = row.plan) {
+    const hours = plan.total_minutes[1] / 60;
+    const principal = plan.default_principal;
+    const fees = principal ? plan.fee_max : 0;
+    const upside = row.implied_value_usd * 0.01 * Math.min(1, principal / row.tvl_usd);
+    const net = row.launch_odds.probability * upside - fees;
+    const verdict = !principal ? 'Research only; $0 funded' : fees > plan.fee_stop ? 'Fees exceed stop; observe' : net <= 0 ? 'Costs exceed scenario upside' : 'Conditional surplus; verify eligibility';
+    return { hours, principal, fees, upside, net, net_per_hour: net / hours, verdict };
   }
 
   function rankProtocols(snapshot) {
@@ -337,10 +383,11 @@
       const plan = makeFarmPlan(p);
       const growthReason = model.growth_used === null ? 'growth unknown' : model.growth_used >= model.peer_growth ? 'above peer growth' : 'below peer growth';
       const reason = `${growthReason}; capture ×${model.C.toFixed(2)}; ${model.age_days === null ? 'age unknown' : 'age ×' + model.A.toFixed(3)}`;
-      const launch_odds = peerOdds(p, snapshot.protocols.filter(peer => groups.get(peer.slug) !== groups.get(p.slug)));
-      return { ...p, token_status: tokenStatus(p), watchlist: watched.has(p.slug), launch_odds,
+      const launch_odds = peerOdds(p, snapshot.protocols, groups);
+      const row = { ...p, token_status: tokenStatus(p), watchlist: watched.has(p.slug), launch_odds,
         implied_value_usd: model.implied_value_usd, model, plan, rationale: reason,
         farm_steps: plan.steps.map(s => s.text) };
+      return { ...row, farm_economics: farmEconomics(row) };
     }).sort((a, b) => b.implied_value_usd - a.implied_value_usd || compareText(a.slug, b.slug));
     const tvlSorted = [...rows].sort((a, b) => b.tvl_usd - a.tvl_usd || compareText(a.slug, b.slug));
     const tvlRanks = new Map(tvlSorted.map((r, i) => [r.slug, i + 1]));
@@ -381,6 +428,6 @@
   }
 
   return { MODEL_VERSION, CONSTANTS, CAPTURE_TABLE, FALLBACK, LOW_FEE_CHAINS, utcDay,
-    tokenGroups, peerOdds, validationSplit, fitCurve, valueMetrics, oddsMetrics, modelEvidence,
-    tokenStatus, listingAge, categoryBenchmarks, valueBreakdown, rankProtocols, makeFarmPlan, validateBoard };
+    tokenGroups, peerOdds, validationSplit, fitCurve, valueMetrics, oddsMetrics, modelEvidence, rankStability,
+    tokenStatus, listingAge, categoryBenchmarks, valueBreakdown, rankProtocols, makeFarmPlan, farmEconomics, validateBoard };
 });

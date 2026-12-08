@@ -31,12 +31,17 @@ input, select { min-width: 0; width: 100%; }
 .board-note, .page-note, .detail-note, .plan-meta, .step-cost { color: var(--muted); font-size: 11px; }
 .segments button { font-size: 12px; }
 .segments button[aria-pressed="true"] { background: #e5f1eb; color: var(--teal); }
-.controls { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr 1fr .72fr .7fr 1fr; gap: 10px; }
+.controls { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr 1fr .7fr; gap: 10px; }
 .controls label, .plan-controls label { display: grid; gap: 3px; font-size: 10px; }
 .controls input, .controls select { font-size: 12px; }
 .result-toolbar, .pagination { margin: 10px 0; font-size: 12px; }
 .sort-controls, .plan-controls { display: flex; align-items: center; gap: 6px; }
-.chip, .badge { display: inline-block; background: #e5f1eb; color: var(--teal); padding: 2px 5px; font-size: 10px; margin-left: 4px; border-radius: 3px; }
+.badge { display: inline-block; background: #e5f1eb; color: var(--teal); padding: 2px 5px; font-size: 10px; margin-left: 4px; border-radius: 3px; }
+.compare-button { font-size: 10px; padding: 1px 4px; margin-left: 5px; }
+.comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.comparison section { padding: 10px; background: #e5f1eb; }
+.comparison button { display: block; margin-top: 6px; }
+.comparison-note { grid-column: 1 / -1; }
 .caution, .flags { background: #fbf0d9; color: #825414; }
 .table-scroll { border: 1px solid var(--line); border-radius: 6px; overflow: auto; background: #fffefa; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 12px; }
@@ -54,17 +59,15 @@ tbody tr:hover { background: #f0f7f0; }
 .numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .reason, .secondary { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
 .value { color: var(--teal); font-weight: 750; font-size: 14px; }
-.bar { height: 3px; background: #e4eee6; overflow: hidden; }
-.bar span { display: block; height: 100%; background: #4d9585; }
 dialog { padding: 0; border: 1px solid #bacac3; border-radius: 8px; width: min(1320px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); background: #fffefa; color: var(--ink); }
 dialog::backdrop { background: #18303e75; }
 .dialog-header { padding: 16px 22px; background: #edf3eb; }
 .detail-grid { display: grid; grid-template-columns: .83fr 1.17fr; }
 .model-detail, .plan-detail { padding: 16px 22px; }
 .exact-value { font-size: 34px; font-weight: 700; color: var(--teal); }
-.factor-row { display: grid; grid-template-columns: 1fr 85px; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
-.factor-row small, .plan-totals span, .capture-table small { display: block; }
-.sensitivity, .plan-totals { background: #e5f1eb; padding: 9px; margin: 10px 0; font-size: 12px; }
+.factor-row { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.plan-totals span { display: block; }
+.plan-totals { background: #e5f1eb; padding: 9px; margin: 10px 0; font-size: 12px; }
 .plan-totals { grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .plan-totals span, .step-cost { font-size: 10px; }
 .plan-controls { margin: 8px 0; align-items: end; }
@@ -76,7 +79,6 @@ dialog::backdrop { background: #18303e75; }
 #formula { max-width: 1050px; }
 #formula-body { padding: 20px; font-size: 12px; }
 #formula-body pre { white-space: pre-wrap; line-height: 1.7; background: #edf3eb; padding: 16px; }
-.capture-table { margin: 12px 0; table-layout: auto; font-size: 11px; }
 @media (max-width: 1000px) {
   main { padding: 16px; }
   .controls { grid-template-columns: repeat(4, 1fr); }
@@ -86,7 +88,7 @@ dialog::backdrop { background: #18303e75; }
 }
 @media (max-width: 640px) {
   .counts, .controls { grid-template-columns: 1fr 1fr; }
-  .model-summary, #evidence-metrics { grid-template-columns: 1fr; gap: 10px; }
+  .model-summary, #evidence-metrics, .comparison { grid-template-columns: 1fr; gap: 10px; }
   .board-heading, .result-toolbar { align-items: flex-start; flex-direction: column; }
   .pagination, .plan-controls { flex-wrap: wrap; }
   dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
