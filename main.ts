@@ -41,6 +41,7 @@ try {
   const inputBytes = readFileSync(inputFile);
   const snapshot = parseSnapshot(inputBytes.toString('utf8'));
   const rows = buildBoard(snapshot);
+  const validation = engine.modelEvidence(snapshot.protocols, snapshot.as_of);
   const out = resolve(argument('output', process.env.MAKEFUN_OUTPUT_DIR || '/output'));
   const protectedPaths = ['dashboard', 'screenshots', 'lib', 'vendor'].map(name => resolve(here, name));
   if (out === resolve(here) || protectedPaths.some(path => out === path || out.startsWith(path + '/'))) {
@@ -52,22 +53,14 @@ try {
     token_recorded: rows.filter(r => r.token_status === 'token-recorded').length,
     watchlist: rows.filter(r => r.watchlist).length, watchlist_expected: snapshot.watchlist.length };
   cappedWrite(join(out, 'board.json'), JSON.stringify({ rows }) + '\n', 8 * 1024 * 1024);
-  const data = { as_of: snapshot.as_of, snapshot_sha256: digest, model_version: engine.MODEL_VERSION, counts, rows };
+  const data = { as_of: snapshot.as_of, snapshot_sha256: digest, model_version: engine.MODEL_VERSION, counts, validation, rows };
   // Escaping also makes the generated script safe if embedded in an HTML document later.
   const serialized = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   writeFileSync(join(out, 'data.js'), 'window.RADAR = ' + serialized + ';\n');
   const dashboard = copyDirectory(join(here, 'dashboard'), join(out, 'dashboard'));
-  const samples = [rows.find(r => r.token_status === 'no-token-recorded'),
-    rows.find(r => r.token_status === 'no-token-recorded' && r.tvl_usd < 50000000)].filter(Boolean).map(r => ({
-      slug: r!.slug, rank: r!.rank, token_status: r!.token_status, tvl_usd: r!.tvl_usd,
-      change_7d: r!.change_7d, listed_at: r!.listed_at, category: r!.category,
-      factors: { B: r!.model.B, G: r!.model.G, A: r!.model.A, C: r!.model.C, H: r!.model.H },
-      implied_value_usd: r!.implied_value_usd }));
-  const evidence = JSON.stringify({ as_of: snapshot.as_of, snapshot_sha256: digest, model_version: engine.MODEL_VERSION,
-    counts, watchlist_covered: rows.filter(r => r.watchlist).map(r => r.slug).sort(),
-    samples }, null, 2) + '\n';
+  const evidence = JSON.stringify(validation, null, 2) + '\n';
   cappedWrite(join(out, 'dashboard/evidence.json'), evidence, 6500);
-  if (dashboard.bytes + Buffer.byteLength(evidence) > 58000 || dashboard.files + 1 > 400) throw new Error('Dashboard source budget exceeded');
+  if (dashboard.bytes + Buffer.byteLength(evidence) > 58000 || dashboard.files + 1 > 400) throw new Error('Dashboard source budget exceeded: ' + (dashboard.bytes + Buffer.byteLength(evidence)));
   const shots = copyDirectory(join(here, 'screenshots'), join(out, 'screenshots'));
   if (shots.files !== 3) throw new Error('screenshots/ must contain exactly three genuine dashboard captures; found ' + shots.files);
   const dossier = buildDossier(out, { text_max_bytes: 65536,
