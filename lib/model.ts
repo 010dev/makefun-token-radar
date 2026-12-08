@@ -30,12 +30,14 @@ export interface FarmPlan {
   exit_minutes: number[]; log_minutes: number; total_minutes: number[]; steps: FarmStep[];
 }
 export interface BoardRow extends Protocol {
+  launch_odds: { probability: number; n: number; tokens: number; prior: number };
   rank: number; tvl_rank: number; cohort_rank: number; cohort_tvl_rank: number;
   token_status: 'no-token-recorded' | 'token-recorded'; watchlist: boolean;
   implied_value_usd: number; model: ModelBreakdown; plan: FarmPlan; rationale: string; farm_steps: string[];
 }
 interface Benchmarks { globalMedian: number; knownCount: number; categories: Record<string, {n: number; median: number; peer: number}> }
 interface Engine {
+  modelEvidence(protocols: Protocol[], asOf: string): object;
   MODEL_VERSION: string;
   utcDay(value: unknown): number | null;
   tokenStatus(protocol: Protocol): BoardRow['token_status'];
