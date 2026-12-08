@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Token Radar · Signal Ledger</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="../data.js" defer></script>
+  <script src="engine.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div class="brand"><span class="radar-mark" aria-hidden="true">◉</span><div><p class="eyebrow">SIGNAL LEDGER / 01</p><h1>Token Radar<span>.</span></h1></div></div>
+      <div class="edition"><strong id="snapshot-date"></strong><span>Frozen snapshot · offline research</span></div>
+    </header>
+    <section id="counts" class="counts" aria-label="Snapshot coverage"></section>
+    <section class="model-summary" aria-labelledby="model-title">
+      <div><p class="eyebrow">A CONDITIONAL VALUE MODEL</p><h2 id="model-title">Implied token value · scenario USD</h2><p>Assumed token capture of activity; not a price, market cap, launch forecast or reward estimate.</p></div>
+      <div class="equation"><strong>V = B × G × A × C × H</strong><span>Concave size · momentum · age · capture · breadth</span><button id="formula-open" class="text-button">Inspect formula & assumptions ↗</button></div>
+    </section>
+    <section class="board-section" aria-labelledby="board-title">
+      <div class="board-heading"><h2 id="board-title">The research board</h2><div id="cohorts" class="segments" aria-label="Token status cohort"></div></div>
+      <p class="board-note">The global board ranks all 758 protocols by scenario value; this default view ranks the 342 with no token recorded—the still-to-come launch candidates—by the same value. Launch #N is a candidate’s rank within this cohort.</p>
+      <div class="controls">
+        <label class="search">Search protocols<input id="q" type="search" placeholder="Name or slug…" autocomplete="off"></label>
+        <label>Universe<select id="scope"><option value="all">Entire cohort</option><option value="watchlist">Watchlist</option><option value="below">Below $50M TVL</option></select></label>
+        <label>Category<select id="category"><option value="">All categories</option></select></label>
+        <label>Exact chain<select id="chain"><option value="">All chains</option></select></label>
+        <label>Listing age<select id="age"><option value="">Any age</option><option value="known">Known</option><option value="unknown">Unknown</option></select></label>
+        <label>Min TVL · $M<input id="min" type="number" min="0" step="1" placeholder="0"></label>
+        <label>Interpretation<select id="exposure"><option value="">Any category</option><option value="product">Product / custody</option><option value="other">Other categories</option></select></label>
+      </div>
+      <div class="result-toolbar"><div><strong id="result-count" aria-live="polite"></strong><span id="active-filters"></span></div><div class="sort-controls"><label for="sort">Sort</label><select id="sort"><option value="value">Scenario value</option><option value="tvl">TVL</option><option value="growth">7d growth</option><option value="age">Listing age</option><option value="fee">Fee allowance</option></select><button id="direction" aria-label="Reverse sort direction">↓</button><button id="reset">Reset</button></div></div>
+      <div class="table-scroll"><table aria-label="Global scenario ranks. W marks watchlist membership. Fees are modeled network allowances."><thead><tr><th scope="col">Global<br>rank</th><th scope="col">Cohort<br>rank</th><th scope="col">Protocol / why it ranks</th><th scope="col" class="numeric">Scenario USD</th><th scope="col" class="numeric">TVL</th><th scope="col" class="numeric">7d Δ</th><th scope="col" class="numeric">Age</th><th scope="col">Category / chain</th><th scope="col">Plan & fee allowance</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div id="empty" hidden>No records match these filters. Reset to explore the full cohort.</div>
+      <footer class="pagination"><span id="page-label"></span><div><button id="previous">← Previous</button><button id="next">Next →</button></div><span>Global ranks stay fixed across filters.</span></footer>
+    </section>
+    <footer class="page-note">Token metadata does not establish trading. TVL may overlap; parent relationships are unknown.</footer>
+    <p id="fatal" role="alert" hidden></p>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-header"><div><p class="eyebrow" id="detail-kicker"></p><h2 id="detail-title"></h2></div><button id="detail-close" aria-label="Close details">Close ×</button></div><div id="detail-body" class="detail-grid"></div></dialog>
+  <dialog id="formula" aria-labelledby="formula-title"><div class="dialog-header"><div><p class="eyebrow">MODEL CARD / SIGNAL LEDGER 1</p><h2 id="formula-title">Every assumption, in view.</h2></div><button id="formula-close">Close ×</button></div><div id="formula-body"></div></dialog>
+  <noscript>This offline board needs JavaScript. Run main.ts to generate data.js before opening dashboard/index.html.</noscript>
+</body>
+</html>
