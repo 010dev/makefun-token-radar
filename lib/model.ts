@@ -30,7 +30,9 @@ export interface FarmPlan {
   exit_minutes: number[]; log_minutes: number; total_minutes: number[]; steps: FarmStep[];
 }
 export interface BoardRow extends Protocol {
-  launch_odds: { probability: number; n: number; tokens: number; prior: number };
+  farm_economics: { hours: number; principal: number; fees: number; upside: number; net: number; net_per_hour: number; verdict: string };
+  launch_odds: { probability: number; n: number; tokens: number; prior: number; base: number;
+    momentum_n: number; momentum_tokens: number; momentum_rate: number };
   rank: number; tvl_rank: number; cohort_rank: number; cohort_tvl_rank: number;
   token_status: 'no-token-recorded' | 'token-recorded'; watchlist: boolean;
   implied_value_usd: number; model: ModelBreakdown; plan: FarmPlan; rationale: string; farm_steps: string[];
