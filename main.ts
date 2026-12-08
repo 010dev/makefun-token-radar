@@ -58,7 +58,17 @@ try {
   const serialized = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   writeFileSync(join(out, 'data.js'), 'window.RADAR = ' + serialized + ';\n');
   const dashboard = copyDirectory(join(here, 'dashboard'), join(out, 'dashboard'));
-  const evidence = JSON.stringify(validation, null, 2) + '\n';
+  const candidates = rows.filter(r => r.token_status === 'no-token-recorded')
+    .sort((a, b) => b.farm_economics.net_per_hour - a.farm_economics.net_per_hour || a.rank - b.rank);
+  const funded = candidates.filter(r => r.farm_economics.principal > 0);
+  const pick = funded[0];
+  const evidence = JSON.stringify({ note: 'Validation in data.js. Default plans; every funded farm loses at the $100 trial ceiling. No forecast.',
+    least_loss: {
+      basis: `Unrounded net/h descending; global rank ties. ${candidates.length - funded.length} research-only: $0/h, $0 funded (first: ${candidates[0]?.name}). Funded top 5:`,
+      top_funded: funded.slice(0, 5).map((r, i) => `#${i + 1} ${r.name}: −$${(-r.farm_economics.net_per_hour).toFixed(2)}/h`),
+      verdict: pick ? `${pick.name} — least loss: −$${(-pick.farm_economics.net_per_hour).toFixed(2)}/h. ${pick.farm_economics.verdict}.` : 'No funded trials.',
+      example: pick ? `${pick.name}: (${pick.launch_odds.probability} × $${pick.implied_value_usd} × 1% × min(1, $${pick.farm_economics.principal}/$${pick.tvl_usd}) − $${pick.farm_economics.fees}) / (${pick.plan.total_minutes[1]}/60 h) = ${pick.farm_economics.net_per_hour} USD/h.` : 'No funded trials.'
+    } }, null, 2) + '\n';
   cappedWrite(join(out, 'dashboard/evidence.json'), evidence, 6500);
   if (dashboard.bytes + Buffer.byteLength(evidence) > 58000 || dashboard.files + 1 > 400) throw new Error('Dashboard source budget exceeded: ' + (dashboard.bytes + Buffer.byteLength(evidence)));
   const shots = copyDirectory(join(here, 'screenshots'), join(out, 'screenshots'));
